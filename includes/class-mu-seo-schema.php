@@ -35,22 +35,19 @@ class MU_SEO_Schema {
 			return;
 		}
 
-		// If a custom schema block is provided, output it directly and bail.
-		if ( function_exists( 'get_field' ) ) {
-			$custom_schema = get_field( 'mu_page_schema', $post_id );
+		// A valid custom schema replaces the generated one.
+		$schema = array();
 
-			if ( $custom_schema ) {
-				echo '<script type="application/ld+json">' . "\n" . $custom_schema . "\n" . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				return;
-			}
+		if ( function_exists( 'get_field' ) ) {
+			$schema = self::parse_custom_schema( (string) get_field( 'mu_page_schema', $post_id ) );
 		}
 
-		if ( is_singular( 'post' ) ) {
-			$schema = $this->build_article_schema( $post_id );
-		} elseif ( is_page() ) {
-			$schema = $this->build_webpage_schema( $post_id );
-		} else {
-			$schema = array();
+		if ( ! $schema ) {
+			if ( is_singular( 'post' ) ) {
+				$schema = $this->build_article_schema( $post_id );
+			} elseif ( is_page() ) {
+				$schema = $this->build_webpage_schema( $post_id );
+			}
 		}
 
 		/**
@@ -59,7 +56,8 @@ class MU_SEO_Schema {
 		 * Use this hook to add schema for custom post types, modify existing
 		 * schema properties, or suppress output by returning an empty array.
 		 *
-		 * @param array  $schema    The schema array. Empty for unhandled post types.
+		 * @param array  $schema    The schema array: the post's custom schema when set,
+		 *                          otherwise the default. Empty for unhandled post types.
 		 * @param int    $post_id   The current post ID.
 		 * @param string $post_type The current post type slug.
 		 */
@@ -69,13 +67,29 @@ class MU_SEO_Schema {
 			return;
 		}
 
-		$json = wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT );
+		// JSON_HEX_TAG encodes < and > so no string can close the script tag.
+		$json = wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_HEX_TAG );
 
 		if ( ! $json ) {
 			return;
 		}
 
-		echo '<script type="application/ld+json">' . "\n" . $json . "\n" . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<script type="application/ld+json">' . "\n" . $json . "\n" . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON encoded with JSON_HEX_TAG.
+	}
+
+	/**
+	 * Decode the Custom Schema field into a schema array.
+	 *
+	 * Accepts the JSON on its own or wrapped in <script> tags.
+	 *
+	 * @param string $raw Field value.
+	 * @return array Decoded schema, or an empty array when the value is not a JSON object or array.
+	 */
+	public static function parse_custom_schema( $raw ) {
+		$json    = preg_replace( '#</?script\b[^>]*>#i', '', $raw );
+		$decoded = json_decode( trim( (string) $json ), true );
+
+		return is_array( $decoded ) ? $decoded : array();
 	}
 
 	/**
@@ -210,7 +224,7 @@ class MU_SEO_Schema {
 		if ( function_exists( 'get_field' ) ) {
 			$canonical = esc_url_raw( (string) get_field( 'mu_seo_canonical', $post_id ) );
 
-			if ( $canonical ) {
+			if ( $canonical && MU_SEO_Fields::is_allowed_canonical( $canonical ) ) {
 				return $canonical;
 			}
 		}

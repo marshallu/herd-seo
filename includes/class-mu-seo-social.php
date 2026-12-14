@@ -124,7 +124,7 @@ class MU_SEO_Social {
 	private function get_url( $post_id ) {
 		$canonical = esc_url_raw( (string) get_field( 'mu_seo_canonical', $post_id ) );
 
-		if ( $canonical ) {
+		if ( $canonical && MU_SEO_Fields::is_allowed_canonical( $canonical ) ) {
 			return $canonical;
 		}
 

@@ -9,7 +9,7 @@
  * Plugin Name:  Herd SEO
  * Plugin URI: https://www.marshall.edu
  * Description: This is a lean SEO plugin for Marshall University.
- * Version: 1.3.4
+ * Version: 1.3.5
  * Author: Christopher McComas
  */
 

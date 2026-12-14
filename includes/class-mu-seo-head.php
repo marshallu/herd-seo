@@ -142,6 +142,6 @@ class MU_SEO_Head {
 
 		$override = esc_url_raw( (string) get_field( 'mu_seo_canonical' ) );
 
-		return $override ? $override : esc_url( get_permalink() );
+		return $override && MU_SEO_Fields::is_allowed_canonical( $override ) ? $override : esc_url( get_permalink() );
 	}
 }

@@ -19,6 +19,87 @@ class MU_SEO_Fields {
 	 */
 	public function __construct() {
 		add_action( 'acf/init', array( $this, 'register_field_group' ) );
+		add_filter( 'acf/validate_value/key=field_mu_seo_canonical', array( $this, 'validate_canonical' ), 10, 2 );
+		add_filter( 'acf/validate_value/key=field_mu_page_schema', array( $this, 'validate_schema' ), 10, 2 );
+	}
+
+	/**
+	 * Whether a canonical URL points at one of our own domains.
+	 *
+	 * Allows the current site's host and marshall.edu, including their subdomains.
+	 *
+	 * @param string $url Absolute URL.
+	 * @return bool
+	 */
+	public static function is_allowed_canonical( $url ) {
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+
+		if ( ! $host ) {
+			return false;
+		}
+
+		$host = strtolower( $host );
+
+		/**
+		 * Filters the hosts a canonical URL override may point to.
+		 *
+		 * Subdomains of each host are allowed too.
+		 *
+		 * @param string[] $hosts Allowed hosts.
+		 */
+		$allowed = apply_filters(
+			'mu_seo_canonical_hosts',
+			array( wp_parse_url( home_url(), PHP_URL_HOST ), 'marshall.edu' )
+		);
+
+		foreach ( (array) $allowed as $allowed_host ) {
+			$allowed_host = strtolower( (string) $allowed_host );
+
+			if ( $allowed_host && ( $host === $allowed_host || str_ends_with( $host, '.' . $allowed_host ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Reject canonical URLs on other domains when the post is saved.
+	 *
+	 * @param bool|string $valid Current validation result.
+	 * @param mixed       $value Submitted value.
+	 * @return bool|string
+	 */
+	public function validate_canonical( $valid, $value ) {
+		if ( true !== $valid || '' === (string) $value ) {
+			return $valid;
+		}
+
+		if ( ! self::is_allowed_canonical( (string) $value ) ) {
+			return 'The canonical URL must be on this site or a marshall.edu domain.';
+		}
+
+		return $valid;
+	}
+
+	/**
+	 * Reject custom schema that is not valid JSON when the post is saved.
+	 *
+	 * @param bool|string $valid Current validation result.
+	 * @param mixed       $value Submitted value.
+	 * @return bool|string
+	 */
+	public function validate_schema( $valid, $value ) {
+		if ( true !== $valid || '' === trim( (string) $value ) ) {
+			return $valid;
+		}
+
+		// ACF validates the raw, slashed $_POST value.
+		if ( ! MU_SEO_Schema::parse_custom_schema( wp_unslash( (string) $value ) ) ) {
+			return 'Custom schema must be a valid JSON-LD object or array.';
+		}
+
+		return $valid;
 	}
 
 	/**
@@ -67,7 +148,7 @@ class MU_SEO_Fields {
 						'label'        => 'Canonical URL',
 						'name'         => 'mu_seo_canonical',
 						'type'         => 'url',
-						'instructions' => 'The canonical URL tells search engines which version of this page is the "official" one. Use this field if the same content appears at multiple URLs (e.g. paginated pages, print views, or syndicated content) to avoid duplicate content penalties. Must be a full URL (e.g. https://example.com/page), not just a path. Leave blank to use the default URL for this post.',
+						'instructions' => 'The canonical URL tells search engines which version of this page is the "official" one. Use this field if the same content appears at multiple URLs (e.g. paginated pages, print views, or syndicated content) to avoid duplicate content penalties. Must be a full URL on this site or a marshall.edu domain (e.g. https://www.marshall.edu/page), not just a path. Leave blank to use the default URL for this post.',
 						'required'     => 0,
 						'placeholder'  => '',
 					),
@@ -148,7 +229,7 @@ class MU_SEO_Fields {
 						'label'        => 'Custom Schema',
 						'name'         => 'mu_page_schema',
 						'type'         => 'textarea',
-						'instructions' => 'Paste the full JSON-LD <script> block. The code will be output as-is in the page <head>.',
+						'instructions' => 'Paste the JSON-LD, with or without its <script> tag. Replaces the default schema for this page.',
 						'required'     => 0,
 						'rows'         => 10,
 						'new_lines'    => '',

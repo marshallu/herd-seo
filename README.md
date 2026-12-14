@@ -66,7 +66,7 @@ All per-post fields appear in the **SEO** meta box on every public post type edi
 |---|---|---|---|
 | SEO Title | `mu_seo_title` | Text | Overrides the `<title>` tag and og:title. Falls back to the post title. |
 | Meta Description | `mu_seo_description` | Textarea | Overrides the meta description and og:description. Falls back to the post excerpt. |
-| Canonical URL | `mu_seo_canonical` | URL | Overrides the canonical link and og:url. Falls back to the permalink. |
+| Canonical URL | `mu_seo_canonical` | URL | Overrides the canonical link and og:url. Must be on the site's own domain or `marshall.edu` (or a subdomain of either); see `mu_seo_canonical_hosts`. Falls back to the permalink. |
 | Robots | `mu_seo_robots` | Checkbox | Check `noindex`, `nofollow`, or both to output a robots meta tag. Leave blank for default crawl behavior. |
 
 ### Social / Open Graph Tab
@@ -76,6 +76,12 @@ All per-post fields appear in the **SEO** meta box on every public post type edi
 | Social Image | `mu_seo_og_image` | Image (returns ID) | Overrides the image used in og:image and Twitter card. See fallback chain below. |
 | OG Type | `mu_seo_og_type` | Select | `article` or `website`. When left blank, defaults to `article` for posts and `website` for all other post types. Can be overridden per post type via the `mu_seo_og_type` filter. |
 | Twitter Card Style | `mu_seo_twitter_card` | Select | `summary_large_image` (default) or `summary`. |
+
+### Schema Tab
+
+| Field | ACF Name | Type | Notes |
+|---|---|---|---|
+| Custom Schema | `mu_page_schema` | Textarea | JSON-LD that replaces the default schema, with or without its `<script>` tag. Must be a valid JSON object or array; it is decoded and re-encoded before output, never printed as-is. |
 
 ### Options Page
 
@@ -218,6 +224,27 @@ add_filter( 'mu_seo_post_types', function( $post_types ) {
 
 ---
 
+### `mu_seo_canonical_hosts`
+
+Filters the hosts a canonical URL override may point to. Subdomains of each host are allowed too. The default is the current site's host and `marshall.edu`. Overrides on any other host are rejected when the post is saved and ignored on output.
+
+**Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$hosts` | `string[]` | Allowed hosts. |
+
+**Example:**
+
+```php
+add_filter( 'mu_seo_canonical_hosts', function( $hosts ) {
+    $hosts[] = 'example.org';
+    return $hosts;
+} );
+```
+
+---
+
 ### `mu_seo_og_image_id`
 
 Filters the resolved social image attachment ID after the built-in fallback chain (ACF override → featured image → hero block) and before the site-wide default. Use this to provide a post-type-specific image source for CPTs that don't use featured images or the hero block.
@@ -273,13 +300,13 @@ add_filter( 'mu_seo_og_type', function( $type, $post_id ) {
 
 ### `mu_seo_schema`
 
-Filters the JSON-LD schema array before it is encoded and output. Runs on every singular page. For unhandled post types (not `post` or `page`) the initial `$schema` value is an empty array, giving you a clean slate to build from.
+Filters the JSON-LD schema array before it is encoded and output. Runs on every singular page. When the post has a valid Custom Schema, the initial `$schema` value is that schema. Otherwise, for unhandled post types (not `post` or `page`) it is an empty array, giving you a clean slate to build from.
 
 **Parameters:**
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$schema` | `array` | The schema array. Empty for unhandled post types. |
+| `$schema` | `array` | The schema array: the post's Custom Schema when set, otherwise the default. Empty for unhandled post types. |
 | `$post_id` | `int` | The current post ID. |
 | `$post_type` | `string` | The current post type slug. |
 
